@@ -260,11 +260,16 @@ function applyApiData(data){
       id:sc.id||'', name:sc.nombre||'', commune:sc.comuna||'', rbd:sc.rbd||'',
       type:sc.tipo||'', levels:sc.niveles||'', enrollment:Number(sc.matricula2026)||0
     }));
+    const executionMarker='[[EJECUCION_SLEP]]';
+    const rawObservation=String(p.observacion||'');
+    const markerPosition=rawObservation.indexOf(executionMarker);
+    const publicObservation=markerPosition<0 ? rawObservation : rawObservation.slice(0,markerPosition).trim();
+    const executionViaBridge=markerPosition<0 ? '' : rawObservation.slice(markerPosition+executionMarker.length).trim();
     return {
       id:Number(p.numero)||idx+1, api_id:p.id||'', name:p.nombre||'', type:normalizeInitiativeType(p.tipo),
-      area:p.ambito||'SIN ÁMBITO', institution:p.institucion||'', observation:p.observacion||'',
+      area:p.ambito||'SIN ÁMBITO', institution:p.institucion||'', observation:publicObservation,
       counterpart:'', coverage_text:p.publicoObjetivo||'', description:p.descripcion||'',
-      execution_data:String(p.datosEjecucion||p.datos_ejecucion||p.datosDeEjecucion||p.ejecucion||EXECUTION_SNAPSHOT[Number(p.numero)]||'').trim(),
+      execution_data:String(p.datosEjecucion||p.datos_ejecucion||p.datosDeEjecucion||p.ejecucion||executionViaBridge||'').trim(),
       school_count:Number(coverage.cantidadEstablecimientos)||schools.length,
       communes:Array.isArray(coverage.comunas)?coverage.comunas:[], schools
     };
@@ -402,16 +407,15 @@ function renderGroupedSchools(groups){
   return groups.map(g=>`<div class="commune-group"><div class="commune-head"><b>${g.commune}</b><span>${g.items.length} establecimiento${g.items.length===1?'':'s'}</span></div><div class="school-stack">${g.items.map(s=>`<div class="school-card"><b>${s.name}</b><span>RBD ${s.rbd || 's/i'} · ${s.type || 'Tipo no registrado'}</span><span>${s.levels || 'Niveles no registrados'}${s.enrollment ? ' · Matrícula ' + s.enrollment : ''}</span></div>`).join('')}</div></div>`).join('');
 }
 
-/* Respaldo publicado para BIA mientras Apps Script expone la columna P.
-   Fuente: PROGRAMAS 2026!P556, 09-12-2026; el valor de la API siempre prevalece. */
-const EXECUTION_SNAPSHOT = Object.freeze({65:"EJECUCIÓN INFORMADA · 2026 (Municipalidad de Puerto Varas)\nCOBERTURA: 3 establecimientos públicos; 1.094 estudiantes en el alcance reportado y 580 NNA beneficiados (indicadores diferentes).\nBIENESTAR SOCIOEMOCIONAL: 480 NNA participaron en talleres psicoeducativos de 12 cursos.\nATENCIÓN PSICOLÓGICA: 38 estudiantes atendidos y 487 atenciones durante 2026.\nARTE Y EXPRESIÓN: 47 adolescentes participantes; 327 sesiones de circo y danzas urbanas.\nDOCENTES Y FAMILIAS: 120 docentes y 76 padres, madres y cuidadores participantes en talleres.\nPREVENCIÓN: campaña estudiantil #CortaElWeb contra bullying y cyberbullying.\nFINANCIAMIENTO: presupuesto informado de $430 millones para 2025–2026, provenientes del FET (no es gasto ejecutado acreditado).\nVERIFICACIÓN PENDIENTE: la presentación declara 800 prestaciones, pero 327 + 487 = 814. El desglose de 47 + 480 + 38 suma 565 frente a 580 beneficiados reportados; no asumir cifras aditivas."});
 function renderExecutionData(raw){
   const value=String(raw||'').trim();
   if(!value) return '';
   const lines=value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-  const firstIsTitle=lines.length>0 && !lines[0].includes(':');
-  const heading=firstIsTitle?lines.shift():'Resultados de implementación informados por la institución.';
-  const rows=lines.map(line=>{
+  const publicLines=lines.filter(line=>!/^(VERIFICACI[ÓO]N PENDIENTE|POR VALIDAR|CONTROL INTERNO)\s*:/i.test(line));
+  if(!publicLines.length) return '';
+  const firstIsTitle=publicLines.length>0 && !publicLines[0].includes(':');
+  const heading=firstIsTitle?publicLines.shift():'Resultados de implementación informados por la institución.';
+  const rows=publicLines.map(line=>{
     const m=line.match(/^([^:]{2,85}):\s*(.*)$/);
     const label=m?m[1].trim():'Antecedente';
     const content=m?m[2].trim():line;
