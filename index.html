@@ -76,6 +76,17 @@ main{padding:20px 0 64px} .section-head{display:flex;justify-content:space-betwe
 .explore-card{overflow:hidden;margin-bottom:0}.status-tabs{display:flex;border-bottom:1px solid var(--line);background:#FBFCFE}.status-tab{flex:1;border:0;background:transparent;padding:14px 18px;font-size:12px;font-weight:850;color:#6A789A;position:relative}.status-tab.active{color:var(--navy);background:#fff}.status-tab.active:after{content:"";position:absolute;left:22px;right:22px;bottom:-1px;height:3px;border-radius:99px;background:var(--blue-2)}.status-tab.final.active:after{background:#9CA7BF}
 .explore-card .filters{border:0;border-radius:0;box-shadow:none;margin:0}.final-filter-grid{display:none;grid-template-columns:1.6fr 1fr 1fr;gap:12px}.sort-wrap{display:flex;align-items:center;gap:8px}.sort-wrap label{font-size:10px;color:var(--muted);font-weight:800}.sort{height:36px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 9px;font-size:10.5px;color:#526082}.loadmore-wrap{display:flex;justify-content:center;margin-top:18px}.loadmore{border:1px solid #C8D5EA;background:#fff;color:var(--navy);border-radius:12px;padding:10px 16px;font-size:11px;font-weight:900}.loadmore:hover{background:#F4F7FD}.initiative.finalized:before{background:#9BA6BF}.status.final:before{background:#9DA7BC}.status.final{color:#6A758E}.pill.year{background:#F1F2F6;color:#626D85}.detail-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:13px}.detail-kpi{padding:13px;border-radius:15px;background:#F6F9FD;border:1px solid #E0E8F4}.detail-kpi b{display:block;font-size:20px;color:var(--navy)}.detail-kpi span{display:block;font-size:10px;color:var(--muted);margin-top:3px}.metric-note{margin:-4px 2px 14px;font-size:10.5px;line-height:1.45;color:#74809D}.school-list{max-height:350px;overflow:auto;padding-right:3px}
 @media(max-width:760px){.final-filter-grid,.detail-kpis,.detail-layout,.commune-groups{grid-template-columns:1fr}.results-bar,.sort-wrap{width:100%}.sort-wrap{justify-content:space-between}.sort{min-width:170px}.modal-body{padding:18px}.modal-title h2{font-size:24px}.detail-intro,.detail-group{padding:15px}.kv{grid-template-columns:1fr;gap:2px}.commune-head{align-items:flex-start;gap:8px}}
+
+/* Ficha de ejecución: mismo sistema visual, visible solo cuando existen datos */
+.execution-panel{background:linear-gradient(180deg,#F9FBFE,#F0F5FC);border-color:#CBD9ED}
+.execution-heading{margin:0 0 14px;color:#697898;font-size:11.5px;line-height:1.5}
+.execution-report{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.execution-item{padding:13px 14px;border:1px solid #DEE7F5;border-radius:14px;background:#fff;min-width:0}
+.execution-item strong{display:block;font-size:10.5px;letter-spacing:.035em;color:var(--navy);margin-bottom:5px}
+.execution-item p{font-size:12.5px;line-height:1.55;color:#445371;margin:0;overflow-wrap:anywhere}
+.execution-item.execution-pending{grid-column:1/-1;background:#FFFDF6;border-color:#F0E0B4}
+.execution-item.execution-pending strong{color:#7A5A1D}
+@media(max-width:760px){.execution-report{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -253,6 +264,7 @@ function applyApiData(data){
       id:Number(p.numero)||idx+1, api_id:p.id||'', name:p.nombre||'', type:normalizeInitiativeType(p.tipo),
       area:p.ambito||'SIN ÁMBITO', institution:p.institucion||'', observation:p.observacion||'',
       counterpart:'', coverage_text:p.publicoObjetivo||'', description:p.descripcion||'',
+      execution_data:String(p.datosEjecucion||p.datos_ejecucion||p.datosDeEjecucion||p.ejecucion||EXECUTION_SNAPSHOT[Number(p.numero)]||'').trim(),
       school_count:Number(coverage.cantidadEstablecimientos)||schools.length,
       communes:Array.isArray(coverage.comunas)?coverage.comunas:[], schools
     };
@@ -301,7 +313,7 @@ const portfolioState={status:'active',visible:12};
 const filterIds=['search','commune','establishment','area','type','institution'];
 function matches(item){
   const q=norm($('search').value), commune=$('commune').value, establishment=norm($('establishment').value), area=$('area').value, type=$('type').value, inst=$('institution').value;
-  return (!q || norm([item.name,item.institution,item.area,item.type,item.description,item.observation].join(' ')).includes(q))
+  return (!q || norm([item.name,item.institution,item.area,item.type,item.description,item.observation,item.execution_data].join(' ')).includes(q))
     && (!commune || item.communes.includes(commune))
     && (!establishment || item.schools.some(s=>norm(s.name).includes(establishment)))
     && (!area || item.area===area) && (!type || item.type===type) && (!inst || item.institution===inst);
@@ -389,6 +401,25 @@ function communeTags(communes){ return (communes||[]).map(c=>`<span class="meta-
 function renderGroupedSchools(groups){
   return groups.map(g=>`<div class="commune-group"><div class="commune-head"><b>${g.commune}</b><span>${g.items.length} establecimiento${g.items.length===1?'':'s'}</span></div><div class="school-stack">${g.items.map(s=>`<div class="school-card"><b>${s.name}</b><span>RBD ${s.rbd || 's/i'} · ${s.type || 'Tipo no registrado'}</span><span>${s.levels || 'Niveles no registrados'}${s.enrollment ? ' · Matrícula ' + s.enrollment : ''}</span></div>`).join('')}</div></div>`).join('');
 }
+
+/* Respaldo publicado para BIA mientras Apps Script expone la columna P.
+   Fuente: PROGRAMAS 2026!P556, 09-12-2026; el valor de la API siempre prevalece. */
+const EXECUTION_SNAPSHOT = Object.freeze({65:"EJECUCIÓN INFORMADA · 2026 (Municipalidad de Puerto Varas)\nCOBERTURA: 3 establecimientos públicos; 1.094 estudiantes en el alcance reportado y 580 NNA beneficiados (indicadores diferentes).\nBIENESTAR SOCIOEMOCIONAL: 480 NNA participaron en talleres psicoeducativos de 12 cursos.\nATENCIÓN PSICOLÓGICA: 38 estudiantes atendidos y 487 atenciones durante 2026.\nARTE Y EXPRESIÓN: 47 adolescentes participantes; 327 sesiones de circo y danzas urbanas.\nDOCENTES Y FAMILIAS: 120 docentes y 76 padres, madres y cuidadores participantes en talleres.\nPREVENCIÓN: campaña estudiantil #CortaElWeb contra bullying y cyberbullying.\nFINANCIAMIENTO: presupuesto informado de $430 millones para 2025–2026, provenientes del FET (no es gasto ejecutado acreditado).\nVERIFICACIÓN PENDIENTE: la presentación declara 800 prestaciones, pero 327 + 487 = 814. El desglose de 47 + 480 + 38 suma 565 frente a 580 beneficiados reportados; no asumir cifras aditivas."});
+function renderExecutionData(raw){
+  const value=String(raw||'').trim();
+  if(!value) return '';
+  const lines=value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const firstIsTitle=lines.length>0 && !lines[0].includes(':');
+  const heading=firstIsTitle?lines.shift():'Resultados de implementación informados por la institución.';
+  const rows=lines.map(line=>{
+    const m=line.match(/^([^:]{2,85}):\s*(.*)$/);
+    const label=m?m[1].trim():'Antecedente';
+    const content=m?m[2].trim():line;
+    const pending=/verificaci[oó]n pendiente|por validar/i.test(label);
+    return `<div class="execution-item${pending?' execution-pending':''}"><strong>${escapeHtml(label)}</strong><p>${escapeHtml(content)}</p></div>`;
+  }).join('');
+  return `<section class="detail-group wide execution-panel"><h4>Ejecución y resultados</h4><p class="execution-heading">${escapeHtml(heading)}</p><div class="execution-report">${rows}</div></section>`;
+}
 function openDetail(id){
   const i=initiatives.find(x=>x.id===id);
   $('modalKicker').textContent=`${i.type} · ${i.area}`;
@@ -401,7 +432,7 @@ function openDetail(id){
   const groups=groupSchoolsByCommune(i.schools);
   const schoolMarkup=renderGroupedSchools(groups);
   const enrollmentNote=hasCoverage && enrollment ? `<div class="metric-note">* La matrícula asociada corresponde a la suma de la matrícula 2026 de los establecimientos vinculados. No equivale al número de estudiantes beneficiarios de la iniciativa.</div>` : '';
-  $('modalBody').innerHTML=`<div class="detail-intro"><p class="detail-summary">${description}</p>${observation && observation!==description ? `<div class="detail-note"><strong>Observación de gestión</strong><p>${observation}</p></div>`:''}</div><div class="detail-kpis"><div class="detail-kpi"><b>${hasCoverage ? i.school_count : '—'}</b><span>${hasCoverage ? 'establecimientos asociados' : 'cobertura por definir'}</span></div><div class="detail-kpi"><b>${hasCoverage ? i.communes.length : '—'}</b><span>comunas con cobertura</span></div><div class="detail-kpi"><b>${hasCoverage && enrollment ? enrollment : '—'}</b><span>matrícula asociada*</span></div></div>${enrollmentNote}<div class="detail-layout"><section class="detail-group"><h4>Resumen del programa</h4><dl class="kv"><dt>Tipo de iniciativa</dt><dd>${i.type}</dd></dl><dl class="kv"><dt>Ámbito</dt><dd>${i.area}</dd></dl><dl class="kv"><dt>Entidad</dt><dd>${i.institution || 'Sin información'}</dd></dl>${i.counterpart ? `<dl class="kv"><dt>Contraparte SLEP</dt><dd>${i.counterpart}</dd></dl>` : ''}<div class="meta-tags">${communeTags(i.communes)}</div></section><section class="detail-group"><h4>Implementación y alcance</h4><div class="narrative-block"><strong>Público objetivo</strong><p>${audience || 'Sin información registrada.'}</p></div><div class="narrative-block"><strong>Presencia territorial</strong><p>${hasCoverage ? `La iniciativa se asocia a ${i.school_count} establecimientos de ${i.communes.length} comuna${i.communes.length===1?'':'s'}: ${i.communes.join(', ')}.` : 'Cobertura territorial por definir.'}</p></div></section><section class="detail-group wide"><h4>Establecimientos asociados</h4><div class="school-list">${schoolMarkup || '<span>Cobertura por definir.</span>'}</div></section></div>`;
+  $('modalBody').innerHTML=`<div class="detail-intro"><p class="detail-summary">${description}</p>${observation && observation!==description ? `<div class="detail-note"><strong>Observación de gestión</strong><p>${observation}</p></div>`:''}</div><div class="detail-kpis"><div class="detail-kpi"><b>${hasCoverage ? i.school_count : '—'}</b><span>${hasCoverage ? 'establecimientos asociados' : 'cobertura por definir'}</span></div><div class="detail-kpi"><b>${hasCoverage ? i.communes.length : '—'}</b><span>comunas con cobertura</span></div><div class="detail-kpi"><b>${hasCoverage && enrollment ? enrollment : '—'}</b><span>matrícula asociada*</span></div></div>${enrollmentNote}<div class="detail-layout"><section class="detail-group"><h4>Resumen del programa</h4><dl class="kv"><dt>Tipo de iniciativa</dt><dd>${i.type}</dd></dl><dl class="kv"><dt>Ámbito</dt><dd>${i.area}</dd></dl><dl class="kv"><dt>Entidad</dt><dd>${i.institution || 'Sin información'}</dd></dl>${i.counterpart ? `<dl class="kv"><dt>Contraparte SLEP</dt><dd>${i.counterpart}</dd></dl>` : ''}<div class="meta-tags">${communeTags(i.communes)}</div></section><section class="detail-group"><h4>Implementación y alcance</h4><div class="narrative-block"><strong>Público objetivo</strong><p>${audience || 'Sin información registrada.'}</p></div><div class="narrative-block"><strong>Presencia territorial</strong><p>${hasCoverage ? `La iniciativa se asocia a ${i.school_count} establecimientos de ${i.communes.length} comuna${i.communes.length===1?'':'s'}: ${i.communes.join(', ')}.` : 'Cobertura territorial por definir.'}</p></div></section>${renderExecutionData(i.execution_data)}<section class="detail-group wide"><h4>Establecimientos asociados</h4><div class="school-list">${schoolMarkup || '<span>Cobertura por definir.</span>'}</div></section></div>`;
   $('modal').classList.add('open');
   document.body.style.overflow='hidden';
 }
