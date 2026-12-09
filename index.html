@@ -261,10 +261,16 @@ function applyApiData(data){
       type:sc.tipo||'', levels:sc.niveles||'', enrollment:Number(sc.matricula2026)||0
     }));
     const executionMarker='[[EJECUCION_SLEP]]';
+    // The public legacy portal must never display the technical payload.
+    const safeMarker='<!--[[EJECUCION_SLEP]]';
     const rawObservation=String(p.observacion||'');
-    const markerPosition=rawObservation.indexOf(executionMarker);
+    const safePos=rawObservation.indexOf(safeMarker);
+    const markerPosition=safePos>=0 ? safePos : rawObservation.indexOf(executionMarker);
     const publicObservation=markerPosition<0 ? rawObservation : rawObservation.slice(0,markerPosition).trim();
-    const executionViaBridge=markerPosition<0 ? '' : rawObservation.slice(markerPosition+executionMarker.length).trim();
+    const encodedPart=markerPosition<0 ? '' : rawObservation.slice(markerPosition+(safePos>=0?safeMarker.length:executionMarker.length)).trim();
+    const bridgePayload=safePos>=0 && encodedPart.endsWith('-->') ? encodedPart.slice(0,-3) : encodedPart;
+    let executionViaBridge='';
+    try { executionViaBridge=safePos>=0 ? decodeURIComponent(bridgePayload) : bridgePayload; } catch(_error) { executionViaBridge=''; }
     return {
       id:Number(p.numero)||idx+1, api_id:p.id||'', name:p.nombre||'', type:normalizeInitiativeType(p.tipo),
       area:p.ambito||'SIN ÁMBITO', institution:p.institucion||'', observation:publicObservation,
